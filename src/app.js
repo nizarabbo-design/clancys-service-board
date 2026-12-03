@@ -1,5 +1,5 @@
 import { AREAS, area, fmt, serviceDate, shiftDate, nowMins, newId, cleanBooking, cleanFlags, formError, layout, lanes,
-  newTeamCode, parseTeam, parseImport, isDate } from "./core.js";
+  newTeamCode, parseTeam, parseImport, isDate, keepExisting } from "./core.js";
 import { localStore } from "./local.js";
 
 const $ = id => document.getElementById(id);
@@ -38,7 +38,7 @@ const save = p => p.catch(() => toast("That booking no longer exists"));
 /* ---------- screen ---------- */
 const STATUS = { loading: ["", "Loading…"], local: ["warn", "This phone only"], synced: ["ok", "Team: up to date"],
   sending: ["warn", "Team: sending…"], offline: ["warn", "Team: offline"], error: ["bad", "Team: not connected"] };
-const until = b => b.e === "close" ? "till close" : b.e ? "till " + b.e : "end time ?";
+const until = b => b.e === "close" ? "till close" : b.e ? "till " + b.e : "no end time";
 
 const shown = {};
 let scrolledFor = "";
@@ -96,7 +96,7 @@ function render() {
   items.forEach(b => groups.set(b.s, [...(groups.get(b.s) || []), b]));
   put("list", [...groups].map(([t, xs]) => `<div class="slot"><div class="tm">${t}</div><div class="cards">` + xs.map(b => {
     const a = area(b.a);
-    return `<button type="button" class="card ${b.c >= 20 ? "big" : ""} ${b.done ? "done" : ""}" style="--c:${a.c}" data-id="${esc(b.id)}"><span class="p">${b.c}<small>PAX</small></span><span class="body"><span class="nm">${esc(b.n)}</span><span class="mt">${a.n}${b.t ? " · Table " + esc(b.t) : ""} · ${until(b)}</span></span><span class="ck">${b.done ? "✓" : ""}</span></button>`;
+    return `<button type="button" class="card ${b.c >= 20 ? "big" : ""} ${b.done ? "done" : ""}" style="--c:${a.c}" data-id="${esc(b.id)}"><span class="p">${b.c}<small>PAX</small></span><span class="body"><span class="nm">${esc(b.n)}</span><span class="mt">${a.n}${b.t ? " · Table " + esc(b.t) : ""} · ${until(b)}</span>${b.note ? `<span class="has">Has comments</span>` : ""}</span><span class="ck">${b.done ? "✓" : ""}</span></button>`;
   }).join("") + `</div></div>`).join(""));
 
   put("flags", data.flags.length ? data.flags.map(f => `<div class="flag">${esc(f)}</div>`).join("") : `<div class="flag muted">Nothing flagged for this day.</div>`);
@@ -115,7 +115,8 @@ function details(id) {
   const b = data.bookings.find(x => x.id === id); if (!b) return;
   const a = area(b.a);
   openSheet(`<div class="area">${a.n}</div><h4>${esc(b.n)}</h4><div class="grid"><div><b>${b.s}</b><span>Arrives</span></div><div><b>${b.c}</b><span>Covers</span></div><div><b>${b.e === "close" ? "Close" : b.e || "?"}</b><span>Until</span></div></div>
-    <div class="note">${b.t ? `<b>Table ${esc(b.t)}</b>` : "No table set"}${b.note ? " · " + esc(b.note) : ""}</div>
+    <div class="note">${b.t ? `<b>Table ${esc(b.t)}</b>` : "No table set"}</div>
+    <h5>Comments</h5><div class="comments${b.note ? "" : " none"}">${b.note ? esc(b.note) : "No comments"}</div>
     <div class="btns"><button type="button" class="btn pri" id="ck">${b.done ? "Unmark" : "Mark checked ✓"}</button></div>
     <div class="btns"><button type="button" class="btn sec" id="ed">Edit</button><button type="button" class="btn sec" data-close>Close</button></div>`, a.c);
   $("ck").onclick = () => { closeSheet(); save(store.patch(id, { done: !b.done })); };
@@ -131,7 +132,7 @@ function form(ex) {
     <label class="chk"><input name="close" type="checkbox" ${close ? "checked" : ""}> Stays till close</label>
     <label>Area<select name="a">${AREAS.map(a => `<option value="${a.k}" ${a.k === b.a ? "selected" : ""}>${a.n}</option>`).join("")}</select></label>
     <label>Table(s)<input name="t" value="${esc(b.t)}" maxlength="80" placeholder="e.g. 62 or 3, 4, 5" autocomplete="off"></label>
-    <label>Note<input name="note" value="${esc(b.note)}" maxlength="300" autocomplete="off"></label>
+    <label>Comments<textarea name="note" maxlength="2000">${esc(b.note)}</textarea></label>
     <p class="err" id="err" role="alert"></p>
     <div class="btns"><button type="submit" class="btn pri">Save</button><button type="button" class="btn sec" data-close>Cancel</button></div>
     ${ex ? `<div class="btns"><button type="button" class="btn dng" id="del">Delete booking</button></div>` : ""}</form>`);
@@ -195,7 +196,7 @@ function settings() {
       const old = await localStore(storage, toast).exportAll();
       const parsed = parseImport(JSON.stringify(old));
       if (!parsed.bookings.length && !parsed.notes.length) return toast("There are no old bookings on this phone");
-      await store.importAll(parsed); closeSheet(); toast(`Copied ${parsed.bookings.length} bookings to the team`);
+      await store.importAll(keepExisting(parsed, await store.exportAll())); closeSheet(); toast(`Copied ${parsed.bookings.length} bookings to the team`);
     };
   }
   $("exp").onclick = async () => {
@@ -216,7 +217,7 @@ function settings() {
     const days = [...new Set(bookings.map(b => b.date))].sort();
     openSheet(`<h4>Load this file?</h4><p class="note">${bookings.length} bookings for ${days.length} day(s)${days.length ? ": " + days.join(", ") : ""}.${skipped ? ` ${skipped} could not be read and will be left out.` : ""} Bookings already on the board with the same ID are replaced.</p>
       <div class="btns"><button type="button" class="btn pri" id="ok">Load</button><button type="button" class="btn sec" data-close>Cancel</button></div>`);
-    $("ok").onclick = async () => { closeSheet(); await store.importAll(parsed); if (days.length && !days.includes(date)) go(days[0]); toast("Loaded"); };
+    $("ok").onclick = async () => { closeSheet(); await store.importAll(keepExisting(parsed, await store.exportAll())); if (days.length && !days.includes(date)) go(days[0]); toast("Loaded"); };
   };
 }
 function useTeam(code) {
@@ -234,6 +235,7 @@ async function start() {
     history.replaceState(null, "", location.pathname + location.search);
   }
   render();
+  window.clancysStarted = true; $("boot").hidden = true;
   if (team && config) {
     try {
       store = await (await import("./team.js")).teamStore(config, team, toast);
@@ -257,12 +259,27 @@ $("editflags").onclick = ready(() => data.status === "loading" ? toast("Still lo
 $("menu").onclick = settings;
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => { view = t.dataset.v; setPref("clancys-view", view); render(); });
 document.querySelector("main").addEventListener("click", e => { const el = e.target.closest("[data-id]"); if (el) details(el.dataset.id); });
-sheet.addEventListener("close", () => { sbox.innerHTML = ""; document.body.append($("toast")); });
+// "close" arrives a moment late: do nothing if another pop-up has opened since
+sheet.addEventListener("close", () => { if (sheet.open) return; sbox.innerHTML = ""; document.body.append($("toast")); });
 sheet.addEventListener("click", e => { if (e.target === sheet && !$("bf")) closeSheet(); });
 function tick() { if (followToday && date !== serviceDate()) { date = serviceDate(); watch(); } else render(); }
 setInterval(tick, 20000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 addEventListener("storage", () => store?.refresh());
 addEventListener("hashchange", () => { if (location.hash.includes("team=")) location.reload(); });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  let waiting = false, reloaded = false;
+  // switch to a new version, but never while someone is filling something in
+  const apply = () => { if (waiting && !reloaded && !sheet.open) { reloaded = true; location.reload(); } };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) { waiting = true; apply(); } });
+  sheet.addEventListener("close", () => setTimeout(apply, 4000));
+  navigator.serviceWorker.register("sw.js").then(reg => {
+    const check = () => { if (!document.hidden && navigator.onLine) reg.update().catch(() => {}); };
+    document.addEventListener("visibilitychange", check);
+    setInterval(check, 15 * 60 * 1000);
+  }).catch(() => {});
+}
+// ask the phone not to clear saved bookings when it is short of space
+navigator.storage?.persist?.().catch(() => {});
 start();

@@ -11,7 +11,7 @@ def add(pg,name,c="4",s="19:00",e="",a="middle",t="5",close=False):
     pg.click("#add"); pg.fill("[name=n]",name); pg.fill("[name=c]",c); pg.fill("[name=s]",s)
     if e: pg.fill("[name=e]",e)
     if close: pg.check("[name=close]")
-    pg.select_option("[name=a]",a); pg.fill("[name=t]",t); pg.click("text=Save")
+    pg.select_option("[name=a]",a); pg.fill("[name=t]",t); pg.click("button[type=submit]")
 try:
   with sync_playwright() as p:
     b=p.chromium.launch()
@@ -29,11 +29,11 @@ try:
         tops=pg.eval_on_selector_all(".datebar > button, .datebar > input","e=>e.map(x=>x.offsetTop)"); assert len(set(tops))==1,tops
         assert pg.locator(".blk:has-text('Anna')").evaluate("e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.left<innerWidth}"); ok(label+" toolbar on one line, chart opens where the bookings are")
         pg.click(".tab[data-v=list]"); pg.click(".card:has-text('Anna')"); pg.click("#ck"); expect(pg.locator(".card.done")).to_have_count(1)
-        pg.click(".card:has-text('Anna')"); pg.click("#ed"); pg.fill("[name=n]","Anna Edited"); pg.click("text=Save")
+        pg.click(".card:has-text('Anna')"); pg.click("#ed"); pg.fill("[name=n]","Anna Edited"); pg.click("button[type=submit]")
         expect(pg.locator(".card.done")).to_contain_text("Anna Edited"); ok(label+" tick and edit keep each other")
         pg.click(".card:has-text('Anna')"); pg.click("#ed"); pg.click("#del"); expect(pg.locator(".card")).to_have_count(2)
         pg.click("#toast button"); expect(pg.locator(".card")).to_have_count(3); ok(label+" delete then undo")
-        pg.click("#add"); pg.click("text=Save"); expect(pg.locator("#err")).to_have_text("Add a name")
+        pg.click("#add"); pg.click("button[type=submit]"); expect(pg.locator("#err")).to_have_text("Add a name")
         pg.mouse.click(5,5); expect(pg.locator("#sheet")).to_be_visible(); pg.keyboard.press("Escape"); expect(pg.locator("#sheet")).to_be_hidden(); ok(label+" validation; stray tap keeps form")
         add(pg,"<img src=x onerror=window.pwned=1>"); assert pg.evaluate("!window.pwned"); expect(pg.locator(".card")).to_have_count(4); ok(label+" names cannot inject code")
         add(pg,"A"*80,t="B"*80); assert pg.evaluate("document.documentElement.scrollWidth<=innerWidth"); ok(label+" very long text fits")
@@ -61,8 +61,8 @@ try:
     two=cx.new_page(); watch(two); two.goto(link); expect(two.locator("#sync")).to_contain_text("up to date"); assert "team=" not in two.url
     add(one,"Shared Guest"); expect(two.locator(".card")).to_contain_text("Shared Guest"); ok("team: new booking reaches the other phone")
     two.click(".card"); two.click("#ed"); one.click(".card"); one.click("#ck")
-    two.fill("[name=t]","99"); two.click("text=Save"); expect(one.locator(".card.done")).to_contain_text("Table 99"); ok("team: simultaneous tick and edit both kept")
-    two.click(".card"); two.click("#ed"); one.click(".card"); one.click("#ed"); one.click("#del"); two.fill("[name=t]","1"); two.click("text=Save")
+    two.fill("[name=t]","99"); two.click("button[type=submit]"); expect(one.locator(".card.done")).to_contain_text("Table 99"); ok("team: simultaneous tick and edit both kept")
+    two.click(".card"); two.click("#ed"); one.click(".card"); one.click("#ed"); one.click("#del"); two.fill("[name=t]","1"); two.click("button[type=submit]")
     expect(two.locator("#toast")).to_contain_text("deleted"); expect(two.locator(".card")).to_have_count(0); ok("team: editing a deleted booking does not revive it")
     one.evaluate("localStorage.setItem('fake-fail','1')"); one.reload(); expect(one.locator("#sync")).to_contain_text("not connected")
     one.click("#add"); expect(one.locator("#sheet")).to_be_hidden(); one.click("#menu"); expect(one.locator("#leave")).to_be_visible(); ok("team: failed connection is shown, no hidden local edits, can leave")

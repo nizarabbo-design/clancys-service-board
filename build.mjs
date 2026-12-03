@@ -19,9 +19,13 @@ self.addEventListener("fetch", e => {
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const saved = await cache.match(r, { ignoreSearch: true });
-    const net = fetch(r, { cache: "no-cache" }).then(res => { if (res.ok) cache.put(r, res.clone()); return res; });
-    if (!saved) return net;
-    return Promise.race([net.then(res => res.ok ? res : saved), new Promise(ok => setTimeout(() => ok(saved), 3000))]).catch(() => saved);
+    // Settings file: newest when online. Everything else: the saved copy of this version,
+    // so the app opens at once on bad Wi-Fi and never mixes old and new files.
+    if (new URL(r.url).pathname.endsWith("/config.js")) {
+      const net = fetch(r, { cache: "no-cache" }).then(res => { if (!res.ok) throw 0; cache.put(r, res.clone()); return res; });
+      return saved ? Promise.race([net, new Promise(ok => setTimeout(() => ok(saved), 3000))]).catch(() => saved) : net;
+    }
+    return saved || fetch(r);
   })());
 });
 `);

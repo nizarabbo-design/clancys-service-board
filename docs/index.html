@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div id="boot" class="boot" hidden><b>The app did not start</b><p>Check your connection, then try again. Your saved bookings are not deleted.</p><a href="./">Try again</a></div>
 <main class="wrap">
   <header class="top">
     <div class="brand"><small>Clancy's Cork · Service board</small><h1 id="title">Today</h1></div>
@@ -37,11 +38,12 @@
   <div id="empty" class="empty" hidden><b>No bookings for this day yet</b>Tap “+ Booking” to add one.</div>
   <h2>Watch out for <button type="button" id="editflags">Edit notes</button></h2>
   <div class="flags" id="flags"></div>
-  <footer>Tap any booking to see details, mark it checked or edit it. Dashed blocks have no end time, so they're shown as 1 h 45.</footer>
+  <footer>Tap a booking to tick it off or change it. A dashed block means no end time.</footer>
 </main>
 <button type="button" class="fab" id="add">+ Booking</button>
 <dialog class="sheet" id="sheet"><div class="sbox" id="sbox"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
+<script src="boot.js"></script>
 <script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>

@@ -27,8 +27,8 @@ export function cleanBooking(b) {
   const n = str(b.n, 80), c = Number(b.c);
   if (!n || !Number.isInteger(c) || c < 1 || c > 2000 || !isDate(b.date) || !isTime(b.s)) return null;
   const e = b.e === "close" || isTime(b.e) ? b.e : "";
-  const id = /^[A-Za-z0-9_-]{1,60}$/.test(b.id) ? b.id : newId();
-  return { id, date: b.date, n, c, s: b.s, e, a: area(b.a).k, t: str(b.t, 80), note: str(b.note, 300), done: b.done === true };
+  const id = typeof b.id === "string" && /^[A-Za-z0-9_-]{1,60}$/.test(b.id) && !(b.id in {}) && !/^__.*__$/.test(b.id) ? b.id : newId();
+  return { id, date: b.date, n, c, s: b.s, e, a: area(b.a).k, t: str(b.t, 80), note: str(b.note, 2000), done: b.done === true };
 }
 export function formError({ n, c, s, e }) {
   if (!String(n).trim()) return "Add a name";
@@ -73,3 +73,11 @@ export function parseImport(text) {
   return { bookings, notes, skipped: raw.length - bookings.length };
 }
 export const cleanFlags = v => (Array.isArray(v) ? v : []).map(x => str(x, 300)).filter(Boolean).slice(0, 30);
+/** A newer file updates bookings but keeps ticks, and comments the file does not have. */
+export function keepExisting(parsed, current) {
+  const old = new Map(current.bookings.map(b => [b.id, b]));
+  return { ...parsed, bookings: parsed.bookings.map(b => {
+    const o = old.get(b.id);
+    return o ? { ...b, done: b.done || o.done === true, note: b.note || String(o.note || "") } : b;
+  }), notes: parsed.notes.filter(n => n.flags.length) };
+}

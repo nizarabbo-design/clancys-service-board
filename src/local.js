@@ -26,7 +26,7 @@ export function localStore(storage, onError) {
     },
     refresh() { subs.forEach(f => f()); },
     async put(b) { const d = read(); d.bookings[b.id] = b; write(d); },
-    async patch(id, fields) { const d = read(); if (!d.bookings[id]) throw new Error("gone"); Object.assign(d.bookings[id], fields); write(d); },
+    async patch(id, fields) { const d = read(); if (!Object.prototype.hasOwnProperty.call(d.bookings, id)) throw new Error("gone"); Object.assign(d.bookings[id], fields); write(d); },
     async remove(id) { const d = read(); delete d.bookings[id]; write(d); },
     async setFlags(date, flags) { const d = read(); d.notes[date] = flags; write(d); },
     async importAll({ bookings, notes }) { const d = read(); bookings.forEach(b => d.bookings[b.id] = b); notes.forEach(n => d.notes[n.date] = n.flags); write(d); },
