@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A board can only be reached by someone who knows its long random code.
+    // There is no rule that lets anyone list the boards.
+    match /boards/{board}/bookings/{id} {
+      allow read, delete: if request.auth != null && board.size() >= 24;
+      allow create, update: if request.auth != null && board.size() >= 24
+        && request.resource.data.keys().hasOnly(['date','n','c','s','e','a','t','note','done'])
+        && request.resource.data.keys().hasAll(['date','n','c','s','e','a','t','note','done'])
+        && request.resource.data.n is string && request.resource.data.n.size() > 0 && request.resource.data.n.size() <= 80
+        && request.resource.data.c is int && request.resource.data.c >= 1 && request.resource.data.c <= 2000
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.t is string && request.resource.data.t.size() <= 80
+        && request.resource.data.note is string && request.resource.data.note.size() <= 300
+        && request.resource.data.done is bool;
+    }
+    match /boards/{board}/notes/{date} {
+      allow read, delete: if request.auth != null && board.size() >= 24;
+      allow create, update: if request.auth != null && board.size() >= 24
+        && request.resource.data.keys().hasOnly(['flags'])
+        && request.resource.data.flags is list && request.resource.data.flags.size() <= 30;
+    }
+  }
+}

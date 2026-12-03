@@ -1,0 +1,10 @@
+import test from "node:test"; import assert from "node:assert/strict";
+import * as c from "../src/core.js";
+test("after midnight sorts at the end of the night", () => assert.ok(c.mins("00:30") > c.mins("23:00")));
+test("service day rolls over at 5am", () => { assert.equal(c.serviceDate(new Date(2026, 11, 4, 2)), "2026-12-03"); assert.equal(c.serviceDate(new Date(2026, 11, 4, 6)), "2026-12-04"); });
+test("date shifting across month, year and clock change", () => { assert.equal(c.shiftDate("2026-12-31", 1), "2027-01-01"); assert.equal(c.shiftDate("2027-03-28", 1), "2027-03-29"); assert.equal(c.shiftDate("2026-10-25", -1), "2026-10-24"); });
+test("form checks", () => { const ok = { n: "A", c: "2", s: "22:00", e: "00:30" }; assert.equal(c.formError(ok), ""); for (const bad of [{ n: " " }, { c: "0" }, { c: "2.5" }, { c: "" }, { s: "" }, { e: "21:00" }, { e: "22:00" }]) assert.ok(c.formError({ ...ok, ...bad }), JSON.stringify(bad)); });
+test("import skips bad rows", () => { const r = c.parseImport(JSON.stringify({ bookings: [{ n: "A", c: 2, s: "19:00", date: "2026-12-03", id: "a" }, { n: "", c: 2 }, null, { n: "B", c: 2, s: "19:00", date: "2026-02-31" }] })); assert.equal(r.bookings.length, 1); assert.equal(r.skipped, 3); assert.throws(() => c.parseImport("nope")); });
+test("overlaps get separate lanes", () => { const l = c.lanes(c.layout([{ n: "a", s: "19:00", e: "" }, { n: "b", s: "19:30", e: "close" }, { n: "c", s: "22:00", e: "23:00" }]).items); assert.deepEqual(l.map(x => x.lane), [0, 1, 0]); });
+test("chart stretches for early and late bookings", () => { const r = c.layout([{ n: "a", s: "10:30", e: "" }, { n: "b", s: "23:00", e: "01:30" }]); assert.equal(r.from, 600); assert.equal(r.to, 26 * 60); });
+test("team codes", () => { const t = c.newTeamCode(); assert.ok(c.TEAM_RE.test(t)); assert.equal(c.parseTeam("https://x.app/#team=" + t), t); assert.equal(c.parseTeam("hello"), ""); });
