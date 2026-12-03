@@ -3,3 +3,6 @@ dist/
 test/dist/
 test/*.png
 test/*.json
+site-web/
+firebase.web.json
+*.log
